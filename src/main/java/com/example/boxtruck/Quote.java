@@ -1,19 +1,36 @@
 package com.example.boxtruck;
 
 import java.time.LocalDate;
-
+import jakarta.validation.constraints.*;
 
 public class Quote {
     private String companyName;
+
+    @NotNull @FutureOrPresent
     private LocalDate pickupDate;
+
+    @NotBlank
     private String contactName;
-    private String phone;
+
+    @NotBlank @Email
     private String email;
+
+    @NotBlank
     private String pickupAddress;
+
+    @NotBlank
     private String deliveryAddress;
+
+    @Min(1) @Max(value = 12, message = "Contact us for shipments more than 12 pallets.")
     private int palletCount;
+
+    @Positive @Max(10000)
     private double weightLbs;
+
     private boolean liftgateNeeded;
+
+    @NotBlank(message = "Please enter a phone number")
+    private String phone;
 
     public boolean isLiftgateNeeded() {
         return liftgateNeeded;
