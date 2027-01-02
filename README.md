@@ -2,6 +2,8 @@
 
 Website and quote system for a San Diego box truck freight company.
 
+**Live site:** https://goldrunner-logistics.onrender.com
+
 - **Customers** load pallets onto a picture of the truck, fill in the trip, and send a quote request.
 - **The owner** logs in at `/admin` to see requests, keep notes, and book jobs. The truck can't be
   double-booked: the code checks, and a unique index in the database backs it up.
