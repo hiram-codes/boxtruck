@@ -2,8 +2,22 @@ package com.example.boxtruck;
 
 import java.time.LocalDate;
 import jakarta.validation.constraints.*;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import jakarta.persistence.*;
 
+
+@Entity
+@Table(name = "quotes")
 public class Quote {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private Long id;
+
+    public Long getId() {
+        return id;
+    }
     private String companyName;
 
     @NotNull @FutureOrPresent
