@@ -8,7 +8,6 @@ export default defineConfig({
   server: {
     proxy: {
       '/quotes': 'http://localhost:8080',
-      '/services': 'http://localhost:8080',
     },
   },
 })
