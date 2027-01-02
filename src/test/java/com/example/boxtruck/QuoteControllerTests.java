@@ -2,13 +2,16 @@ package com.example.boxtruck;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import jakarta.servlet.http.Cookie;
 import java.time.LocalDate;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -207,5 +210,25 @@ class QuoteControllerTests {
                 .contentType(MediaType.APPLICATION_JSON).content(json))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.notes").value("Call after 3pm"));
+    }
+
+    @Test
+    void staysLoggedInWithACookieUntilLogOut() throws Exception {
+        Cookie login = mvc.perform(get("/quotes").with(httpBasic("admin", "test-password")))
+                .andReturn().getResponse().getCookie("admin-login");
+        assertTrue(login.isHttpOnly());
+        assertEquals("Strict", login.getAttribute("SameSite"));
+
+        mvc.perform(get("/quotes").cookie(login)).andExpect(status().isOk());
+        mvc.perform(get("/quotes").cookie(new Cookie("admin-login", "made-up"))).andExpect(status().isUnauthorized());
+        mvc.perform(post("/logout").cookie(login)).andExpect(status().isOk())
+                .andExpect(cookie().maxAge("admin-login", 0));
+    }
+
+    @Test
+    void visitorsNeverGetALoginCookie() throws Exception {
+        sendQuote(6, "555-0100").andExpect(cookie().doesNotExist("admin-login"));
+        mvc.perform(get("/quotes").with(httpBasic("admin", "wrong")))
+                .andExpect(status().isUnauthorized());
     }
 }

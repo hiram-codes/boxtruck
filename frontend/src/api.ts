@@ -54,29 +54,40 @@ export async function sendQuote(quote: NewQuote): Promise<SendResult> {
 
 export type Login = { username: string; password: string }
 
-// Sends a request as the admin. Used by all the functions below.
-async function adminFetch(login: Login, path: string, change?: object) {
-  const bytes = new TextEncoder().encode(`${login.username}:${login.password}`)
+// The login is missing, wrong, or expired.
+export class NotLoggedIn extends FriendlyError {}
+
+// Sends a request as the admin. The login is only needed once: the server answers
+// with a cookie, and the browser sends that cookie with every later request.
+async function adminFetch(path: string, change?: object, login?: Login) {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+  if (login) {
+    const bytes = new TextEncoder().encode(`${login.username}:${login.password}`)
+    headers.Authorization = `Basic ${btoa(String.fromCharCode(...bytes))}`
+  }
   const response = await fetch(path, {
     method: change ? 'PATCH' : 'GET',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Basic ${btoa(String.fromCharCode(...bytes))}`,
-    },
+    headers,
     body: change && JSON.stringify(change),
   })
   if (response.ok) return response.json()
-  if (response.status === 401) throw new FriendlyError('That username or password is wrong.')
+  if (response.status === 401)
+    throw new NotLoggedIn(login ? 'That username or password is wrong.' : 'Please log in again.')
   if (response.status === 429) throw new FriendlyError(tooMany)
   // 409 means the truck is already booked in that slot.
   if (response.status === 409) throw new FriendlyError((await response.json()).message)
   throw new Error(`Server answered ${response.status}`)
 }
 
-export const getQuotes = (login: Login): Promise<Quote[]> => adminFetch(login, '/quotes')
+export const getQuotes = (login?: Login): Promise<Quote[]> => adminFetch('/quotes', undefined, login)
 
-export const changeStatus = (login: Login, id: number, status: Status): Promise<Quote> =>
-  adminFetch(login, `/quotes/${id}/status`, { status })
+export const changeStatus = (id: number, status: Status): Promise<Quote> =>
+  adminFetch(`/quotes/${id}/status`, { status })
 
-export const saveNotes = (login: Login, id: number, notes: string): Promise<Quote> =>
-  adminFetch(login, `/quotes/${id}/notes`, { notes })
+export const saveNotes = (id: number, notes: string): Promise<Quote> =>
+  adminFetch(`/quotes/${id}/notes`, { notes })
+
+export async function logOut() {
+  const response = await fetch('/logout', { method: 'POST' })
+  if (!response.ok) throw new Error(`Server answered ${response.status}`)
+}

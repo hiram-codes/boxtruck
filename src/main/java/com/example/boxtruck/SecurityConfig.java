@@ -11,6 +11,8 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
+import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
+import org.springframework.security.web.authentication.rememberme.TokenBasedRememberMeServices;
 import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 
@@ -20,6 +22,7 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http,
+            TokenBasedRememberMeServices staySignedIn,
             @Value("${app.max-quotes-per-10-minutes:5}") int maxQuotes,
             @Value("${app.max-failed-logins-per-15-minutes:10}") int maxFailedLogins) throws Exception {
 
@@ -38,11 +41,15 @@ public class SecurityConfig {
                         "/favicon.png", "/apple-touch-icon.png", "/share.png", "/robots.txt").permitAll()
                 .requestMatchers("/error").permitAll()
                 .anyRequest().authenticated())
-            // The admin page sends the username and password with each request.
+            // The admin page sends the username and password once. After that, a cookie
+            // keeps you logged in (see AdminAccount).
             .httpBasic(basic -> basic.authenticationEntryPoint(unauthorized))
+            .rememberMe(remember -> remember.rememberMeServices(staySignedIn).key(staySignedIn.getKey()))
+            .logout(logout -> logout.logoutSuccessHandler(new HttpStatusReturningLogoutSuccessHandler()))
             .exceptionHandling(ex -> ex.authenticationEntryPoint(unauthorized))
             .addFilterBefore(abuseFilter, BasicAuthenticationFilter.class)
-            // No login cookie is used, so CSRF (an attack on cookies) doesn't apply.
+            // CSRF is when another website uses your login cookie behind your back. Ours is
+            // marked SameSite=Strict, so browsers never send it from other websites.
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .csrf(csrf -> csrf.disable())
             // Tells browsers to only run code and styles that come from this site.

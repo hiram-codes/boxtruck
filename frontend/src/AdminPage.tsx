@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from 'react'
-import { changeStatus, FriendlyError, getQuotes, saveNotes, statuses, type Login, type Quote, type Status } from './api'
+import { useEffect, useState, type FormEvent } from 'react'
+import { changeStatus, FriendlyError, getQuotes, logOut, NotLoggedIn, saveNotes, statuses, type Login, type Quote, type Status } from './api'
 import logo from './assets/logo.webp'
 import { business } from './business'
 import { formatDate, formatPallets, formatWindow, today } from './format'
@@ -12,18 +12,33 @@ const explain = (error: unknown) =>
 export function AdminPage() {
   const [login, setLogin] = useState<Login>({ username: 'admin', password: '' })
   const [quotes, setQuotes] = useState<Quote[] | null>(null)
+  const [checking, setChecking] = useState(true)
   const [problem, setProblem] = useState('')
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState<Status | 'ALL'>('ALL')
 
-  async function load() {
+  async function load(withLogin?: Login) {
     setProblem('')
     try {
-      setQuotes(await getQuotes(login))
+      setQuotes(await getQuotes(withLogin))
+      setLogin((old) => ({ ...old, password: '' })) // don't keep it once it's been used
     } catch (error) {
-      setProblem(explain(error))
+      fail(error)
     }
   }
+
+  function fail(error: unknown, before = '') {
+    if (error instanceof NotLoggedIn) setQuotes(null)
+    setProblem(before + explain(error))
+  }
+
+  // When the page opens, see if the login cookie still works.
+  useEffect(() => {
+    getQuotes()
+      .then(setQuotes)
+      .catch((error) => { if (!(error instanceof NotLoggedIn)) setProblem(explain(error)) })
+      .finally(() => setChecking(false))
+  }, [])
 
   // Runs a change, then swaps the updated quote into the list. Returns true if it worked.
   async function change(id: number, save: () => Promise<Quote>) {
@@ -33,15 +48,19 @@ export function AdminPage() {
       setQuotes((old) => old && old.map((q) => (q.id === id ? updated : q)))
       return true
     } catch (error) {
-      setProblem(`Request ${id} wasn’t changed. ${explain(error)}`)
+      fail(error, `Request ${id} wasn’t changed. `)
       return false
     }
   }
 
-  // The password is only kept in memory, so closing the page also logs you out.
-  function logOut() {
-    setQuotes(null)
-    setLogin({ ...login, password: '' })
+  async function handleLogOut() {
+    setProblem('')
+    try {
+      await logOut()
+      setQuotes(null)
+    } catch (error) {
+      setProblem(`You’re still logged in. ${explain(error)}`)
+    }
   }
 
   const top = (
@@ -50,20 +69,22 @@ export function AdminPage() {
         <a href="/" className="logo"><img src={logo} alt={business.name} width="1100" height="261" /></a>
         {quotes && (
           <div className="actions">
-            <button type="button" className="button" onClick={load}>Refresh</button>
-            <button type="button" className="link" onClick={logOut}>Log out</button>
+            <button type="button" className="button" onClick={() => load()}>Refresh</button>
+            <button type="button" className="link" onClick={handleLogOut}>Log out</button>
           </div>
         )}
       </div>
     </header>
   )
 
+  if (checking) return <>{top}<main className="wrap admin"><p role="status">Loading your requests…</p></main></>
+
   if (!quotes) {
     return (
       <>
         {top}
         <main className="wrap admin">
-          <form className="panel login" onSubmit={(e: FormEvent) => { e.preventDefault(); load() }}>
+          <form className="panel login" onSubmit={(e: FormEvent) => { e.preventDefault(); load(login) }}>
             <h1>Admin login</h1>
             <div className="field">
               <label htmlFor="username">Username</label>
@@ -130,8 +151,8 @@ export function AdminPage() {
           {shown.length === 0 && <p>{quotes.length === 0 ? 'No requests yet. New ones will show up here.' : 'Nothing matches. Try another search or filter.'}</p>}
           {shown.map((q) => (
             <QuoteRow key={q.id} quote={q}
-              onStatus={(status) => change(q.id, () => changeStatus(login, q.id, status))}
-              onNotes={(notes) => change(q.id, () => saveNotes(login, q.id, notes))} />
+              onStatus={(status) => change(q.id, () => changeStatus(q.id, status))}
+              onNotes={(notes) => change(q.id, () => saveNotes(q.id, notes))} />
           ))}
         </section>
       </main>
