@@ -1,0 +1,6 @@
+secrets.properties
+.git
+.idea
+target
+**/node_modules
+frontend/dist
