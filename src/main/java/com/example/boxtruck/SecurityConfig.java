@@ -21,6 +21,8 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.POST, "/quotes").permitAll()
                 .requestMatchers(HttpMethod.GET, "/hello", "/services").permitAll()
+                // The website's own files. /admin is only the login page, not the quotes.
+                .requestMatchers(HttpMethod.GET, "/", "/index.html", "/admin", "/assets/**").permitAll()
                 .requestMatchers("/error").permitAll()
                 .anyRequest().authenticated())
             // The admin page sends the username and password with each request.

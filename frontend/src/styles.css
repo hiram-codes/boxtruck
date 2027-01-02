@@ -71,3 +71,7 @@ table { width: 100%; border-collapse: collapse; }
 th, td { text-align: left; vertical-align: top; padding: .8rem 1rem; border-bottom: 1px solid var(--line); }
 td small { display: block; color: var(--muted); }
 .nowrap { white-space: nowrap; }
+.status { font: inherit; font-weight: 600; color: var(--ink); padding: .35rem .5rem; border: 1px solid #7b8984; border-radius: 6px; background: white; }
+.status.new { background: #ffe9c4; }
+.status.booked { background: #cfeadd; }
+.status.declined { color: var(--muted); background: var(--ground); }

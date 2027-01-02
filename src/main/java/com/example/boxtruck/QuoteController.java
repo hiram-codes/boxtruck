@@ -5,6 +5,7 @@ import java.util.List;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -39,5 +40,13 @@ public class QuoteController {
     public Quote getQuote(@PathVariable Long id) {
         return quoteRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    }
+
+    // Admin only. PATCH means "change part of something that already exists".
+    @PatchMapping("/quotes/{id}/status")
+    public Quote updateStatus(@PathVariable Long id, @Valid @RequestBody StatusUpdate update) {
+        Quote quote = getQuote(id);
+        quote.setStatus(update.status());
+        return quoteRepository.save(quote);
     }
 }

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { getQuotes, type Quote } from './api'
+import { changeStatus, getQuotes, statuses, type Quote, type Status } from './api'
 
 export function AdminPage() {
   const [username, setUsername] = useState('admin')
@@ -21,6 +21,17 @@ export function AdminPage() {
   function handleLogin(event: FormEvent) {
     event.preventDefault()
     load()
+  }
+
+  // Saves the new status, then swaps the updated quote into the list.
+  async function handleStatus(id: number, status: Status) {
+    setProblem('')
+    try {
+      const updated = await changeStatus(id, status, username, password)
+      setQuotes((old) => old && old.map((q) => (q.id === id ? updated : q)))
+    } catch {
+      setProblem(`Couldn't change the status of quote #${id}. Please try again.`)
+    }
   }
 
   // The password is only kept in memory, so closing the page also logs you out.
@@ -65,7 +76,7 @@ export function AdminPage() {
         <div className="table-scroll">
           <table>
             <thead>
-              <tr><th>#</th><th>Customer</th><th>Contact</th><th>Trip</th><th>Pickup</th><th>Load</th></tr>
+              <tr><th>#</th><th>Customer</th><th>Contact</th><th>Trip</th><th>Pickup</th><th>Load</th><th>Status</th></tr>
             </thead>
             <tbody>
               {quotes.map((q) => (
@@ -76,6 +87,18 @@ export function AdminPage() {
                   <td>{q.pickupAddress}<small>to {q.deliveryAddress}</small></td>
                   <td className="nowrap">{q.pickupDate}</td>
                   <td className="nowrap">{q.palletCount} {q.palletCount === 1 ? 'pallet' : 'pallets'}, {q.weightLbs.toLocaleString()} lbs<small>{q.liftgateNeeded && 'Liftgate needed'}</small></td>
+                  <td>
+                    <select
+                      className={`status ${q.status.toLowerCase()}`}
+                      aria-label={`Status of quote ${q.id}`}
+                      value={q.status}
+                      onChange={(e) => handleStatus(q.id, e.target.value as Status)}
+                    >
+                      {statuses.map((s) => (
+                        <option key={s} value={s}>{s[0] + s.slice(1).toLowerCase()}</option>
+                      ))}
+                    </select>
+                  </td>
                 </tr>
               ))}
             </tbody>

@@ -14,7 +14,11 @@ export type NewQuote = {
   liftgateNeeded: boolean
 }
 
-export type Quote = NewQuote & { id: number }
+// These must match QuoteStatus.java.
+export const statuses = ['NEW', 'CONTACTED', 'BOOKED', 'DECLINED'] as const
+export type Status = (typeof statuses)[number]
+
+export type Quote = NewQuote & { id: number; status: Status }
 
 // For example: { phone: 'Please enter a phone number' }
 export type FieldErrors = Partial<Record<keyof NewQuote, string>>
@@ -40,13 +44,27 @@ export async function getServices(): Promise<string[]> {
   return response.json()
 }
 
+function loginHeader(username: string, password: string) {
+  const bytes = new TextEncoder().encode(`${username}:${password}`)
+  return `Basic ${btoa(String.fromCharCode(...bytes))}`
+}
+
 // Returns null when the username or password is wrong.
 export async function getQuotes(username: string, password: string): Promise<Quote[] | null> {
-  const bytes = new TextEncoder().encode(`${username}:${password}`)
   const response = await fetch('/quotes', {
-    headers: { Authorization: `Basic ${btoa(String.fromCharCode(...bytes))}` },
+    headers: { Authorization: loginHeader(username, password) },
   })
   if (response.status === 401) return null
+  if (!response.ok) throw new Error(`Server answered ${response.status}`)
+  return response.json()
+}
+
+export async function changeStatus(id: number, status: Status, username: string, password: string): Promise<Quote> {
+  const response = await fetch(`/quotes/${id}/status`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Authorization: loginHeader(username, password) },
+    body: JSON.stringify({ status }),
+  })
   if (!response.ok) throw new Error(`Server answered ${response.status}`)
   return response.json()
 }

@@ -15,8 +15,22 @@ public class Quote {
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private Long id;
 
+    // READ_ONLY: customers see the status but can't set it themselves.
+    @Enumerated(EnumType.STRING)
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private QuoteStatus status = QuoteStatus.NEW;
+
     public Long getId() {
         return id;
+    }
+
+    // Quotes saved before statuses existed have none, so treat those as new.
+    public QuoteStatus getStatus() {
+        return status == null ? QuoteStatus.NEW : status;
+    }
+
+    public void setStatus(QuoteStatus status) {
+        this.status = status;
     }
 
     @Size(max = 255)

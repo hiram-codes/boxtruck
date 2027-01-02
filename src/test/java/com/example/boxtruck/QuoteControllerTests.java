@@ -2,6 +2,7 @@ package com.example.boxtruck;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -71,5 +72,48 @@ class QuoteControllerTests {
     void returns404ForAMissingQuote() throws Exception {
         mvc.perform(get("/quotes/999").with(httpBasic("admin", "test-password")))
                 .andExpect(status().isNotFound());
+    }
+
+    private ResultActions changeStatus(Long id, String status) throws Exception {
+        return mvc.perform(patch("/quotes/" + id + "/status")
+                .with(httpBasic("admin", "test-password"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"" + status + "\"}"));
+    }
+
+    @Test
+    void newQuotesStartAsNewEvenIfTheCustomerSaysOtherwise() throws Exception {
+        String json = """
+                {"contactName":"Sam Lee","phone":"555-0100","email":"sam@example.com",
+                 "pickupAddress":"12 Oak St","deliveryAddress":"90 Pine Ave",
+                 "pickupDate":"%s","palletCount":6,"weightLbs":4200,"status":"BOOKED"}
+                """.formatted(LocalDate.now().plusDays(7));
+        mvc.perform(post("/quotes").contentType(MediaType.APPLICATION_JSON).content(json))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("NEW"));
+    }
+
+    @Test
+    void adminCanChangeAStatusEvenAfterThePickupDate() throws Exception {
+        sendQuote(6, "555-0100");
+        Quote quote = quotes.findAll().get(0);
+        quote.setPickupDate(LocalDate.now().minusDays(1));
+        quotes.save(quote);
+
+        changeStatus(quote.getId(), "BOOKED")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("BOOKED"));
+    }
+
+    @Test
+    void rejectsAMadeUpStatus() throws Exception {
+        sendQuote(6, "555-0100");
+        changeStatus(quotes.findAll().get(0).getId(), "BANANA").andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void visitorsCannotChangeAStatus() throws Exception {
+        mvc.perform(patch("/quotes/1/status").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"BOOKED\"}")).andExpect(status().isUnauthorized());
     }
 }
