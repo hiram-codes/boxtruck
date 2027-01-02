@@ -4,7 +4,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
 // Business rules live in a service, so the controller only handles web requests.
-// The rule here: one truck, so only one booked job per day.
+// The rule here: one truck, so one job each morning and afternoon.
 @Service
 public class BookingService {
 
@@ -25,18 +25,22 @@ public class BookingService {
             return quoteRepository.saveAndFlush(quote);
         } catch (DataIntegrityViolationException e) {
             // Two people could pass the check above at the same moment. The
-            // database's unique rule on bookedDate still stops the second one.
+            // database's unique rule on booked_slot still stops the second one.
             throw conflict(quote);
         }
     }
 
     private boolean truckIsTaken(Quote quote) {
-        return quoteRepository.existsByStatusAndPickupDateAndIdNot(
-                QuoteStatus.BOOKED, quote.getPickupDate(), quote.getId());
+        return quoteRepository.existsByBookedSlotAndIdNot(slot(quote), quote.getId());
+    }
+
+    private String slot(Quote quote) {
+        return quote.getPickupDate() + " " + quote.getTimeWindow();
     }
 
     private BookingConflictException conflict(Quote quote) {
         return new BookingConflictException(
-                "The truck is already booked on " + quote.getPickupDate() + ".");
+                "The truck is already booked on " + quote.getPickupDate() + " in the "
+                        + quote.getTimeWindow().name().toLowerCase() + ".");
     }
 }

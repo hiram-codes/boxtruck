@@ -1,5 +1,6 @@
 package com.example.boxtruck;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -38,7 +39,7 @@ class QuoteControllerTests {
         String json = """
                 {"contactName":"Sam Lee","phone":"%s","email":"sam@example.com",
                  "pickupAddress":"12 Oak St","deliveryAddress":"90 Pine Ave",
-                 "pickupDate":"%s","palletCount":%d,"weightLbs":4200}
+                 "pickupDate":"%s","timeWindow":"MORNING","palletCount":%d,"weightLbs":4200}
                 """.formatted(phone, LocalDate.now().plusDays(7), pallets);
         return mvc.perform(post("/quotes").contentType(MediaType.APPLICATION_JSON).content(json));
     }
@@ -88,11 +89,13 @@ class QuoteControllerTests {
         String json = """
                 {"contactName":"Sam Lee","phone":"555-0100","email":"sam@example.com",
                  "pickupAddress":"12 Oak St","deliveryAddress":"90 Pine Ave",
-                 "pickupDate":"%s","palletCount":6,"weightLbs":4200,"status":"BOOKED"}
+                 "pickupDate":"%s","timeWindow":"MORNING","palletCount":6,"weightLbs":4200,
+                 "status":"BOOKED","notes":"from customer"}
                 """.formatted(LocalDate.now().plusDays(7));
         mvc.perform(post("/quotes").contentType(MediaType.APPLICATION_JSON).content(json))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.status").value("NEW"));
+                .andExpect(jsonPath("$.status").value("NEW"))
+                .andExpect(jsonPath("$.notes").isEmpty());
     }
 
     @Test
@@ -120,7 +123,7 @@ class QuoteControllerTests {
     }
 
     @Test
-    void cannotBookTheTruckTwiceOnTheSameDay() throws Exception {
+    void cannotBookTheSameSlotTwice() throws Exception {
         sendQuote(6, "555-0100");
         sendQuote(3, "555-0101");
         Long first = quotes.findAll().get(0).getId();
@@ -159,5 +162,50 @@ class QuoteControllerTests {
         quotes.saveAndFlush(first);
         second.setStatus(QuoteStatus.BOOKED);
         assertThrows(DataIntegrityViolationException.class, () -> quotes.saveAndFlush(second));
+    }
+
+    @Test
+    void canBookTheMorningAndAfternoonOfOneDay() throws Exception {
+        sendQuote(6, "555-0100");
+        sendQuote(3, "555-0101");
+        Quote second = quotes.findAll().get(1);
+        second.setTimeWindow(TimeWindow.AFTERNOON);
+        quotes.save(second);
+
+        changeStatus(quotes.findAll().get(0).getId(), "BOOKED").andExpect(status().isOk());
+        changeStatus(second.getId(), "BOOKED").andExpect(status().isOk());
+    }
+
+    @Test
+    void asksForATimeWindow() throws Exception {
+        mvc.perform(post("/quotes").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.timeWindow").exists());
+    }
+
+    @Test
+    void ignoresSpamBots() throws Exception {
+        String json = """
+                {"contactName":"Bot","phone":"1","email":"bot@example.com","pickupAddress":"a",
+                 "deliveryAddress":"b","pickupDate":"%s","timeWindow":"MORNING","palletCount":1,
+                 "weightLbs":1,"website":"http://spam.example"}
+                """.formatted(LocalDate.now().plusDays(7));
+        mvc.perform(post("/quotes").contentType(MediaType.APPLICATION_JSON).content(json))
+                .andExpect(status().isCreated());
+        assertEquals(0, quotes.count());
+    }
+
+    @Test
+    void onlyTheAdminCanSaveNotes() throws Exception {
+        sendQuote(6, "555-0100");
+        Long id = quotes.findAll().get(0).getId();
+        String json = "{\"notes\":\"Call after 3pm\"}";
+
+        mvc.perform(patch("/quotes/" + id + "/notes").contentType(MediaType.APPLICATION_JSON).content(json))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(patch("/quotes/" + id + "/notes").with(httpBasic("admin", "test-password"))
+                .contentType(MediaType.APPLICATION_JSON).content(json))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.notes").value("Call after 3pm"));
     }
 }

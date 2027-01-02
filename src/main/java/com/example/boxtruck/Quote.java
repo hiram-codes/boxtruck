@@ -1,7 +1,9 @@
 package com.example.boxtruck;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import jakarta.validation.constraints.*;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
 
@@ -20,10 +22,31 @@ public class Quote {
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private QuoteStatus status = QuoteStatus.NEW;
 
-    // The day this job holds the truck, or empty if it isn't booked.
-    // unique = true makes the database refuse two jobs on the same day.
-    @Column(unique = true)
-    private LocalDate bookedDate;
+    // The slot this job holds, like "2027-01-15 MORNING", or empty if it isn't
+    // booked. The database refuses two quotes with the same slot (see schema.sql).
+    @JsonIgnore
+    private String bookedSlot;
+
+    // When the request came in.
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private Instant createdAt = Instant.now();
+
+    // Private notes from the admin page.
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private String notes;
+
+    // A trap for spam bots: people can't see this box, so only a bot fills it in.
+    // @Transient means it's never saved.
+    @Transient
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+    private String website;
+
+    @NotNull(message = "Please choose morning or afternoon")
+    @Enumerated(EnumType.STRING)
+    private TimeWindow timeWindow;
+
+    @Size(max = 1000, message = "Please keep this under 1,000 characters")
+    private String details;
 
     public Long getId() {
         return id;
@@ -36,7 +59,49 @@ public class Quote {
 
     public void setStatus(QuoteStatus status) {
         this.status = status;
-        this.bookedDate = status == QuoteStatus.BOOKED ? pickupDate : null;
+        this.bookedSlot = status == QuoteStatus.BOOKED ? pickupDate + " " + getTimeWindow() : null;
+    }
+
+    // Quotes saved before time windows existed have none, so treat those as morning.
+    // The check for a missing window on new quotes reads the field, not this method.
+    public TimeWindow getTimeWindow() {
+        return timeWindow == null ? TimeWindow.MORNING : timeWindow;
+    }
+
+    public void setTimeWindow(TimeWindow timeWindow) {
+        this.timeWindow = timeWindow;
+    }
+
+    public String getBookedSlot() {
+        return bookedSlot;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public String getNotes() {
+        return notes;
+    }
+
+    public void setNotes(String notes) {
+        this.notes = notes;
+    }
+
+    public String getWebsite() {
+        return website;
+    }
+
+    public void setWebsite(String website) {
+        this.website = website;
+    }
+
+    public String getDetails() {
+        return details;
+    }
+
+    public void setDetails(String details) {
+        this.details = details;
     }
 
     @Size(max = 255)

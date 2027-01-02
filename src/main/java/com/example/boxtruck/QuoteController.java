@@ -20,17 +20,26 @@ public class QuoteController {
 
     private final QuoteRepository quoteRepository;
     private final BookingService bookingService;
+    private final EmailService emailService;
 
-    public QuoteController(QuoteRepository quoteRepository, BookingService bookingService) {
+    public QuoteController(QuoteRepository quoteRepository, BookingService bookingService,
+            EmailService emailService) {
         this.quoteRepository = quoteRepository;
         this.bookingService = bookingService;
+        this.emailService = emailService;
     }
 
     // Anyone can send a quote request. 201 means "created".
     @PostMapping("/quotes")
     @ResponseStatus(HttpStatus.CREATED)
     public Quote createQuote(@Valid @RequestBody Quote quote) {
-        return quoteRepository.save(quote);
+        // A filled-in trap box means a bot. Answer normally, but save nothing.
+        if (quote.getWebsite() != null && !quote.getWebsite().isBlank()) {
+            return quote;
+        }
+        Quote saved = quoteRepository.save(quote);
+        emailService.newQuote(saved);
+        return saved;
     }
 
     // Admin only (see SecurityConfig). Newest quotes come first.
@@ -50,6 +59,14 @@ public class QuoteController {
     @PatchMapping("/quotes/{id}/status")
     public Quote updateStatus(@PathVariable Long id, @Valid @RequestBody StatusUpdate update) {
         return bookingService.changeStatus(getQuote(id), update.status());
+    }
+
+    // Admin only. Saves private notes about a quote.
+    @PatchMapping("/quotes/{id}/notes")
+    public Quote updateNotes(@PathVariable Long id, @Valid @RequestBody NotesUpdate update) {
+        Quote quote = getQuote(id);
+        quote.setNotes(update.notes());
+        return quoteRepository.save(quote);
     }
 
     // 409 means "this clashes with something that already exists".
