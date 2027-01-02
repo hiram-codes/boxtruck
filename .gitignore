@@ -31,3 +31,9 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Secrets and frontend ###
+secrets.properties
+node_modules/
+/frontend/dist/
+.DS_Store

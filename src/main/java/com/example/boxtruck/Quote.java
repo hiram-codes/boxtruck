@@ -18,32 +18,38 @@ public class Quote {
     public Long getId() {
         return id;
     }
+
+    @Size(max = 255)
     private String companyName;
 
-    @NotNull @FutureOrPresent
+    @NotNull(message = "Please choose a pickup date")
+    @FutureOrPresent(message = "The pickup date can't be in the past")
     private LocalDate pickupDate;
 
-    @NotBlank
+    @NotBlank(message = "Please enter your name") @Size(max = 255)
     private String contactName;
 
-    @NotBlank @Email
+    @NotBlank(message = "Please enter an email address")
+    @Email(message = "That email address doesn't look right") @Size(max = 255)
     private String email;
 
-    @NotBlank
+    @NotBlank(message = "Please enter a pickup address") @Size(max = 255)
     private String pickupAddress;
 
-    @NotBlank
+    @NotBlank(message = "Please enter a delivery address") @Size(max = 255)
     private String deliveryAddress;
 
-    @Min(1) @Max(value = 12, message = "Contact us for shipments more than 12 pallets.")
+    @Min(value = 1, message = "Please enter at least 1 pallet")
+    @Max(value = 12, message = "Contact us for shipments more than 12 pallets.")
     private int palletCount;
 
-    @Positive @Max(10000)
+    @Positive(message = "Please enter the total weight")
+    @Max(value = 10000, message = "Contact us for shipments over 10,000 lbs.")
     private double weightLbs;
 
     private boolean liftgateNeeded;
 
-    @NotBlank(message = "Please enter a phone number")
+    @NotBlank(message = "Please enter a phone number") @Size(max = 255)
     private String phone;
 
     public boolean isLiftgateNeeded() {
