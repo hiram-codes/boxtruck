@@ -25,8 +25,11 @@ export function HomePage() {
             <strong>{business.name}</strong>
             {business.phone && <a href={`tel:${business.phone}`}>{business.phone}</a>}
           </div>
-          <h1>Freight that fits in a {business.truckLength} box truck.</h1>
-          <p>Tell us what you're moving and where it's going. We'll get back to you with a price.</p>
+          <h1>Your pallets, picked up and delivered.</h1>
+          <p>
+            We haul local freight in a {business.truckLength} box truck. Tell us what you're moving and
+            where it's going, and we'll get back to you with a price.
+          </p>
         </div>
       </header>
 
