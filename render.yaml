@@ -1,0 +1,15 @@
+# Tells Render (render.com) how to host this app.
+services:
+  - type: web
+    name: goldrunner-logistics
+    runtime: docker
+    plan: free # sleeps when quiet; change to a paid plan to keep it awake
+    region: oregon
+    healthCheckPath: /hello
+    autoDeployTrigger: checksPass # only publish code that passes the GitHub checks
+    envVars:
+      # sync: false means Render asks for these, so they never go in this file.
+      - key: SPRING_DATASOURCE_URL
+        sync: false
+      - key: SPRING_SECURITY_USER_PASSWORD
+        sync: false
