@@ -20,6 +20,11 @@ public class Quote {
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private QuoteStatus status = QuoteStatus.NEW;
 
+    // The day this job holds the truck, or empty if it isn't booked.
+    // unique = true makes the database refuse two jobs on the same day.
+    @Column(unique = true)
+    private LocalDate bookedDate;
+
     public Long getId() {
         return id;
     }
@@ -31,6 +36,7 @@ public class Quote {
 
     public void setStatus(QuoteStatus status) {
         this.status = status;
+        this.bookedDate = status == QuoteStatus.BOOKED ? pickupDate : null;
     }
 
     @Size(max = 255)

@@ -27,8 +27,9 @@ export function AdminPage() {
   async function handleStatus(id: number, status: Status) {
     setProblem('')
     try {
-      const updated = await changeStatus(id, status, username, password)
-      setQuotes((old) => old && old.map((q) => (q.id === id ? updated : q)))
+      const result = await changeStatus(id, status, username, password)
+      if (result.ok) setQuotes((old) => old && old.map((q) => (q.id === id ? result.quote : q)))
+      else setProblem(`Can't book quote #${id}. ${result.message}`)
     } catch {
       setProblem(`Couldn't change the status of quote #${id}. Please try again.`)
     }
@@ -60,6 +61,12 @@ export function AdminPage() {
     )
   }
 
+  // Dates like 2027-01-15 sort correctly as plain text. 'sv' gives today in that format.
+  const today = new Date().toLocaleDateString('sv')
+  const upcoming = quotes
+    .filter((q) => q.status === 'BOOKED' && q.pickupDate >= today)
+    .sort((a, b) => a.pickupDate.localeCompare(b.pickupDate))
+
   return (
     <main className="wrap admin">
       <div className="topbar">
@@ -70,6 +77,18 @@ export function AdminPage() {
         </div>
       </div>
       {problem && <p className="problem" role="alert">{problem}</p>}
+      {upcoming.length > 0 && (
+        <section className="schedule" aria-labelledby="schedule-title">
+          <h2 id="schedule-title">Truck schedule</h2>
+          <ol>
+            {upcoming.map((q) => (
+              <li key={q.id}>
+                <strong>{q.pickupDate}</strong> {q.contactName}: {q.pickupAddress} to {q.deliveryAddress}
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
       {quotes.length === 0 ? (
         <p>No requests yet. New ones will show up here.</p>
       ) : (

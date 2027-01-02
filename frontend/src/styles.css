@@ -75,3 +75,9 @@ td small { display: block; color: var(--muted); }
 .status.new { background: #ffe9c4; }
 .status.booked { background: #cfeadd; }
 .status.declined { color: var(--muted); background: var(--ground); }
+.admin .problem { margin-top: 1rem; }
+.admin .schedule { margin-top: 1.5rem; }
+.schedule h2 { font-size: 1.25rem; }
+.schedule ol { list-style: none; padding: 0; margin: .75rem 0 0; }
+.schedule li { padding: .6rem 0; border-top: 1px solid var(--line); }
+.schedule strong { margin-right: .75rem; }

@@ -2,8 +2,10 @@ package com.example.boxtruck;
 
 import jakarta.validation.Valid;
 import java.util.List;
+import java.util.Map;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -17,9 +19,11 @@ import org.springframework.web.server.ResponseStatusException;
 public class QuoteController {
 
     private final QuoteRepository quoteRepository;
+    private final BookingService bookingService;
 
-    public QuoteController(QuoteRepository quoteRepository) {
+    public QuoteController(QuoteRepository quoteRepository, BookingService bookingService) {
         this.quoteRepository = quoteRepository;
+        this.bookingService = bookingService;
     }
 
     // Anyone can send a quote request. 201 means "created".
@@ -45,8 +49,13 @@ public class QuoteController {
     // Admin only. PATCH means "change part of something that already exists".
     @PatchMapping("/quotes/{id}/status")
     public Quote updateStatus(@PathVariable Long id, @Valid @RequestBody StatusUpdate update) {
-        Quote quote = getQuote(id);
-        quote.setStatus(update.status());
-        return quoteRepository.save(quote);
+        return bookingService.changeStatus(getQuote(id), update.status());
+    }
+
+    // 409 means "this clashes with something that already exists".
+    @ExceptionHandler(BookingConflictException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public Map<String, String> handleConflict(BookingConflictException ex) {
+        return Map.of("message", ex.getMessage());
     }
 }

@@ -59,12 +59,16 @@ export async function getQuotes(username: string, password: string): Promise<Quo
   return response.json()
 }
 
-export async function changeStatus(id: number, status: Status, username: string, password: string): Promise<Quote> {
+export type StatusResult = { ok: true; quote: Quote } | { ok: false; message: string }
+
+export async function changeStatus(id: number, status: Status, username: string, password: string): Promise<StatusResult> {
   const response = await fetch(`/quotes/${id}/status`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', Authorization: loginHeader(username, password) },
     body: JSON.stringify({ status }),
   })
+  // 409 means the truck is already booked that day.
+  if (response.status === 409) return { ok: false, message: (await response.json()).message }
   if (!response.ok) throw new Error(`Server answered ${response.status}`)
-  return response.json()
+  return { ok: true, quote: await response.json() }
 }

@@ -1,5 +1,6 @@
 package com.example.boxtruck;
 
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -13,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -115,5 +117,47 @@ class QuoteControllerTests {
     void visitorsCannotChangeAStatus() throws Exception {
         mvc.perform(patch("/quotes/1/status").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"status\":\"BOOKED\"}")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void cannotBookTheTruckTwiceOnTheSameDay() throws Exception {
+        sendQuote(6, "555-0100");
+        sendQuote(3, "555-0101");
+        Long first = quotes.findAll().get(0).getId();
+        Long second = quotes.findAll().get(1).getId();
+
+        changeStatus(first, "BOOKED").andExpect(status().isOk());
+        changeStatus(second, "BOOKED").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").exists());
+
+        // Declining the first job frees the truck for the second.
+        changeStatus(first, "DECLINED").andExpect(status().isOk());
+        changeStatus(second, "BOOKED").andExpect(status().isOk());
+    }
+
+    @Test
+    void canBookTheTruckOnDifferentDays() throws Exception {
+        sendQuote(6, "555-0100");
+        sendQuote(3, "555-0101");
+        Quote second = quotes.findAll().get(1);
+        second.setPickupDate(LocalDate.now().plusDays(8));
+        quotes.save(second);
+
+        changeStatus(quotes.findAll().get(0).getId(), "BOOKED").andExpect(status().isOk());
+        changeStatus(second.getId(), "BOOKED").andExpect(status().isOk());
+    }
+
+    @Test
+    void theDatabaseItselfRefusesADoubleBooking() throws Exception {
+        sendQuote(6, "555-0100");
+        sendQuote(3, "555-0101");
+        Quote first = quotes.findAll().get(0);
+        Quote second = quotes.findAll().get(1);
+
+        // Skips BookingService, to prove the database rule works by itself.
+        first.setStatus(QuoteStatus.BOOKED);
+        quotes.saveAndFlush(first);
+        second.setStatus(QuoteStatus.BOOKED);
+        assertThrows(DataIntegrityViolationException.class, () -> quotes.saveAndFlush(second));
     }
 }
