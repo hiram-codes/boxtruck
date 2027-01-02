@@ -20,5 +20,7 @@ RUN mvn -B -q package -DskipTests
 FROM eclipse-temurin:21-jre
 WORKDIR /app
 COPY --from=backend /app/target/*.jar app.jar
+# "Today" should mean today in San Diego.
+ENV TZ=America/Los_Angeles
 USER 1000
 CMD ["java", "-jar", "app.jar"]
